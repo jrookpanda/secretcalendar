@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#050507" />
-  <title>LunaSync — Mobile Cycle & Ovulation Tracker</title>
+  <title>Luna - Secret Girls</title>
+  <meta name="apple-mobile-web-app-title" content="Luna - Secret Girls" />
+  <meta property="og:title" content="Luna - Secret Girls" />
   <link rel="icon" type="image/svg+xml" href="/peach-icon.svg" />
   <link rel="apple-touch-icon" href="/peach-icon.svg" />
   <!-- Google Fonts: Montserrat -->
@@ -128,7 +130,7 @@
           </svg>
         </div>
       </div>
-      <h1 class="text-xl font-bold tracking-tight text-white">LunaSync</h1>
+      <h1 class="text-xl font-bold tracking-tight text-white">Luna - Secret Girls</h1>
       <p class="text-xs text-zinc-400 mt-1">Multi-Cycle &amp; Ovulation Tracker</p>
       <div class="mt-6 flex items-center gap-2.5 px-4 py-2 rounded-full bg-zinc-900/90 border border-zinc-800/90">
         <span class="w-3.5 h-3.5 rounded-full border-2 border-rose-400/30 border-t-rose-400 animate-spin shrink-0"></span>
@@ -167,7 +169,7 @@
             </div>
             <div class="truncate">
               <div class="flex items-center gap-1.5">
-                <h1 class="text-sm md:text-base font-bold tracking-tight text-white">LunaSync</h1>
+                <h1 class="text-sm md:text-base font-bold tracking-tight text-white truncate">Luna - Secret Girls</h1>
                 <span id="syncStatusDot" title="Local Storage Mode" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
               </div>
               <p id="headerSubtitle" class="text-[10px] md:text-xs text-zinc-400 truncate">04/12/2026 • Multi-Cycle Tracker</p>
@@ -528,7 +530,7 @@
               <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Notes / Flow</label>
               <input type="text" id="logNotesInput" placeholder="e.g., Medium flow, mild cramps..." class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500/60" />
             </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-lg shadow-rose-950/50 active:scale-98">
+            <button type="submit" id="saveCycleLogSubmitBtn" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-lg shadow-rose-950/50 active:scale-98 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
               Save Period Entry
             </button>
           </form>
@@ -553,7 +555,7 @@
               </div>
               <textarea id="dayNoteText" rows="2" required placeholder="Write observation or symptom..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none"></textarea>
             </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold active:scale-98">
+            <button type="submit" id="saveDayNoteSubmitBtn" class="w-full py-3 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold active:scale-98 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
               Save Daily Note
             </button>
           </form>
@@ -652,7 +654,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 pt-1">
-              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold">
+              <button type="submit" id="saveProfileSubmitBtn" class="flex-1 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed transition-all">
                 Save Profile
               </button>
               <button type="button" onclick="resetProfileForm()" id="cancelEditProfileBtn" class="hidden px-3 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold">
@@ -917,12 +919,13 @@
       return getProfileTheme('rose');
     }
 
-    const GAS_BACKEND_CODE = `// LunaSync Google Apps Script Backend (doGet & doPost)
+    const GAS_BACKEND_CODE = `// Luna - Secret Girls Google Apps Script Backend (doGet & doPost)
 function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const profiles = readSheetAsObjects_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength']);
-  const cycleLogs = readSheetAsObjects_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes']);
-  const dailyNotes = readSheetAsObjects_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note']);
+  const tz = ss.getSpreadsheetTimeZone() || 'UTC';
+  const profiles = readSheetAsObjects_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength'], tz);
+  const cycleLogs = readSheetAsObjects_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes'], tz);
+  const dailyNotes = readSheetAsObjects_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note'], tz);
   return ContentService.createTextOutput(JSON.stringify({
     status: 'ok',
     profiles: profiles,
@@ -932,17 +935,29 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const payload = JSON.parse(e.postData.contents || '{}');
-  if (payload.action === 'syncAll') {
-    writeObjectsToSheet_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength'], payload.profiles || []);
-    writeObjectsToSheet_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes'], payload.cycleLogs || []);
-    writeObjectsToSheet_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note'], payload.dailyNotes || []);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const payload = JSON.parse(raw);
+    if (payload.action === 'syncAll') {
+      writeObjectsToSheet_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength'], payload.profiles || []);
+      writeObjectsToSheet_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes'], payload.cycleLogs || []);
+      writeObjectsToSheet_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note'], payload.dailyNotes || []);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: err && err.message ? err.message : String(err)
+    })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
   }
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
 }
 
-function readSheetAsObjects_(ss, sheetName, headers) {
+function readSheetAsObjects_(ss, sheetName, headers, tz) {
   let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
@@ -954,7 +969,14 @@ function readSheetAsObjects_(ss, sheetName, headers) {
   const cols = rows[0];
   return rows.slice(1).map(row => {
     const obj = {};
-    cols.forEach((col, i) => { obj[col] = row[i] !== undefined ? String(row[i]) : ''; });
+    cols.forEach((col, i) => {
+      const val = row[i];
+      if (val instanceof Date) {
+        obj[col] = Utilities.formatDate(val, tz || 'UTC', 'yyyy-MM-dd');
+      } else {
+        obj[col] = val !== undefined && val !== null ? String(val) : '';
+      }
+    });
     return obj;
   });
 }
@@ -965,8 +987,10 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
   sheet.clearContents();
   sheet.appendRow(headers);
   if (items.length > 0) {
-    const data = items.map(item => headers.map(h => item[h] !== undefined ? item[h] : ''));
-    sheet.getRange(2, 1, data.length, headers.length).setValues(data);
+    const data = items.map(item => headers.map(h => (item[h] !== undefined && item[h] !== null) ? String(item[h]) : ''));
+    const range = sheet.getRange(2, 1, data.length, headers.length);
+    range.setNumberFormat('@');
+    range.setValues(data);
   }
 }`;
 
@@ -986,7 +1010,20 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
     };
 
     function toISODate(dateObj) {
-      if (typeof dateObj === 'string') return dateObj.slice(0, 10);
+      if (!dateObj) return '';
+      if (typeof dateObj === 'string') {
+        const trimmed = dateObj.trim();
+        if (!trimmed) return '';
+        if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+        const parsed = new Date(trimmed);
+        if (!isNaN(parsed.getTime())) {
+          const y = parsed.getFullYear();
+          const m = String(parsed.getMonth() + 1).padStart(2, '0');
+          const d = String(parsed.getDate()).padStart(2, '0');
+          return `${y}-${m}-${d}`;
+        }
+        return '';
+      }
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
       const d = String(dateObj.getDate()).padStart(2, '0');
@@ -999,10 +1036,21 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         copy.setHours(0, 0, 0, 0);
         return copy;
       }
-      const [y, m, d] = String(isoStr).slice(0, 10).split('-').map(Number);
-      const dt = new Date(y, (m || 1) - 1, d || 1);
-      dt.setHours(0, 0, 0, 0);
-      return dt;
+      const str = String(isoStr || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        const [y, m, d] = str.slice(0, 10).split('-').map(Number);
+        const dt = new Date(y, (m || 1) - 1, d || 1);
+        dt.setHours(0, 0, 0, 0);
+        return dt;
+      }
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        parsed.setHours(0, 0, 0, 0);
+        return parsed;
+      }
+      const fallback = new Date(TODAY.getTime());
+      fallback.setHours(0, 0, 0, 0);
+      return fallback;
     }
 
     function formatDDMMYYYY(dateInput) {
@@ -1028,17 +1076,46 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
     // =========================================================================
     // 3. LOCAL STORAGE PERSISTENCE
     // =========================================================================
+    function normalizeProfileRecord(p) {
+      return {
+        id: String(p.id || ''),
+        name: String(p.name || ''),
+        color: String(p.color || 'rose'),
+        avgCycleLength: Number(p.avgCycleLength) || 28,
+        avgPeriodLength: Number(p.avgPeriodLength) || 5,
+        lutealLength: Number(p.lutealLength) || 14
+      };
+    }
+
+    function normalizeCycleLogRecord(l) {
+      return {
+        id: String(l.id || ''),
+        profileId: String(l.profileId || ''),
+        startDate: toISODate(l.startDate),
+        endDate: l.endDate ? toISODate(l.endDate) : '',
+        notes: String(l.notes || '')
+      };
+    }
+
+    function normalizeDailyNoteRecord(n) {
+      return {
+        id: String(n.id || ''),
+        profileId: String(n.profileId || ''),
+        date: toISODate(n.date),
+        note: String(n.note || '')
+      };
+    }
+
     function loadLocalState() {
       try {
         const saved = localStorage.getItem('lunasync_state_v3');
-        const savedUrl = localStorage.getItem('lunasync_gas_url');
-        appState.gasUrl = (savedUrl && savedUrl.trim()) ? savedUrl.trim() : DEFAULT_GAS_URL;
+        appState.gasUrl = DEFAULT_GAS_URL;
 
         if (saved) {
           const parsed = JSON.parse(saved);
-          appState.profiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
-          appState.cycleLogs = Array.isArray(parsed.cycleLogs) ? parsed.cycleLogs : [];
-          appState.dailyNotes = Array.isArray(parsed.dailyNotes) ? parsed.dailyNotes : [];
+          appState.profiles = Array.isArray(parsed.profiles) ? parsed.profiles.map(normalizeProfileRecord) : [];
+          appState.cycleLogs = Array.isArray(parsed.cycleLogs) ? parsed.cycleLogs.map(normalizeCycleLogRecord) : [];
+          appState.dailyNotes = Array.isArray(parsed.dailyNotes) ? parsed.dailyNotes.map(normalizeDailyNoteRecord) : [];
         } else {
           appState.profiles = [];
           appState.cycleLogs = [];
@@ -1061,8 +1138,9 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         dailyNotes: appState.dailyNotes
       }));
       if (!skipRemotePush && appState.gasUrl) {
-        pushToGoogleSheets(true);
+        return pushToGoogleSheets(true);
       }
+      return Promise.resolve({ ok: true, skipped: true });
     }
 
     // =========================================================================
@@ -1981,7 +2059,20 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
       captureSnapshot(isPeriod ? 'period' : 'note');
     }
 
-    function quickActionFromDay(action) {
+    function setButtonBusy(btnId, busy, busyLabel) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      if (busy) {
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent.trim();
+        btn.disabled = true;
+        btn.textContent = busyLabel || 'Saving...';
+      } else {
+        btn.disabled = false;
+        if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+      }
+    }
+
+    async function quickActionFromDay(action) {
       const iso = appState.selectedDayISO || toISODate(TODAY);
       closeDaySheet();
 
@@ -2001,17 +2092,23 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         const latest = logs[logs.length - 1];
         if (latest) {
           latest.endDate = iso;
-          saveLocalState();
           renderAll();
-          showToast(`Period end set to ${formatDDMMYYYY(iso)}`);
+          const syncRes = await saveLocalState();
+          if (syncRes && syncRes.ok) {
+            showToast(`Period end updated (${formatDDMMYYYY(iso)}) & synced`);
+          } else {
+            showToast('Updated locally — Google Sheets sync failed');
+          }
         } else {
           openQuickLogSheet('period', iso);
         }
       }
     }
 
-    function saveCycleLog(e) {
+    async function saveCycleLog(e) {
       e.preventDefault();
+      const submitBtn = document.getElementById('saveCycleLogSubmitBtn');
+      if (submitBtn && submitBtn.disabled) return;
       const editId = document.getElementById('editLogId').value;
       const profileId = document.getElementById('logProfileSelect').value;
       const startDate = document.getElementById('logStartDate').value;
@@ -2035,10 +2132,16 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         });
       }
 
-      saveLocalState();
-      closeQuickLogSheet(true);
+      setButtonBusy('saveCycleLogSubmitBtn', true, 'Saving & syncing...');
       renderAll();
-      showToast('Period entry saved');
+      const syncRes = await saveLocalState();
+      setButtonBusy('saveCycleLogSubmitBtn', false);
+      closeQuickLogSheet(true);
+      if (syncRes && syncRes.ok) {
+        showToast('Period entry saved & synced to Google Sheets');
+      } else {
+        showToast('Saved locally — sync failed' + (syncRes && syncRes.error ? `: ${syncRes.error}` : ''));
+      }
     }
 
     function editCycleLog(logId) {
@@ -2056,11 +2159,15 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
       captureSnapshot('period');
     }
 
-    function deleteCycleLog(logId) {
+    async function deleteCycleLog(logId) {
       appState.cycleLogs = appState.cycleLogs.filter(l => l.id !== logId);
-      saveLocalState();
       renderAll();
-      showToast('Entry deleted');
+      const syncRes = await saveLocalState();
+      if (syncRes && syncRes.ok) {
+        showToast('Entry deleted & synced to Google Sheets');
+      } else {
+        showToast('Deleted locally — Google Sheets sync failed');
+      }
     }
 
     function appendSymptomTag(tag) {
@@ -2069,8 +2176,10 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
       ta.value = ta.value ? `${ta.value}, ${tag}` : tag;
     }
 
-    function saveDayNote(e) {
+    async function saveDayNote(e) {
       e.preventDefault();
+      const submitBtn = document.getElementById('saveDayNoteSubmitBtn');
+      if (submitBtn && submitBtn.disabled) return;
       const profileId = document.getElementById('noteProfileSelect').value;
       const date = document.getElementById('noteDateInput').value;
       const note = document.getElementById('dayNoteText').value.trim();
@@ -2083,21 +2192,31 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         note
       });
 
-      saveLocalState();
-      closeQuickLogSheet(true);
+      setButtonBusy('saveDayNoteSubmitBtn', true, 'Saving & syncing...');
       renderAll();
-      showToast('Daily note saved');
+      const syncRes = await saveLocalState();
+      setButtonBusy('saveDayNoteSubmitBtn', false);
+      closeQuickLogSheet(true);
+      if (syncRes && syncRes.ok) {
+        showToast('Daily note saved & synced to Google Sheets');
+      } else {
+        showToast('Saved locally — sync failed' + (syncRes && syncRes.error ? `: ${syncRes.error}` : ''));
+      }
     }
 
-    function deleteDailyNote(noteId) {
+    async function deleteDailyNote(noteId) {
       appState.dailyNotes = appState.dailyNotes.filter(n => n.id !== noteId);
-      saveLocalState();
       renderAll();
       if (!document.getElementById('dayDetailSheet').classList.contains('hidden')) {
         document.getElementById('dayDetailContent').innerHTML = buildDayDetailsHTML(appState.selectedDayISO);
         lucide.createIcons();
       }
-      showToast('Note removed');
+      const syncRes = await saveLocalState();
+      if (syncRes && syncRes.ok) {
+        showToast('Note removed & synced to Google Sheets');
+      } else {
+        showToast('Removed locally — Google Sheets sync failed');
+      }
     }
 
     // --- PROFILES MODAL ---
@@ -2412,8 +2531,10 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
       captureSnapshot('profile');
     }
 
-    function saveProfile(e) {
+    async function saveProfile(e) {
       e.preventDefault();
+      const submitBtn = document.getElementById('saveProfileSubmitBtn');
+      if (submitBtn && submitBtn.disabled) return;
       const editId = document.getElementById('editProfileId').value;
       const name = document.getElementById('profileNameInput').value.trim();
       const selectedColor = document.getElementById('profileColorInput').value;
@@ -2436,22 +2557,34 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
         appState.selectedProfileIds.push(newId);
       }
 
-      saveLocalState();
+      setButtonBusy('saveProfileSubmitBtn', true, 'Saving & syncing...');
       renderManageProfilesList();
-      resetProfileForm(true);
       renderAll();
-      showToast('Profile saved');
+      const syncRes = await saveLocalState();
+      setButtonBusy('saveProfileSubmitBtn', false);
+      resetProfileForm(true);
+      lucide.createIcons();
+      if (syncRes && syncRes.ok) {
+        showToast('Profile saved & synced to Google Sheets');
+      } else {
+        showToast('Saved locally — sync failed' + (syncRes && syncRes.error ? `: ${syncRes.error}` : ''));
+      }
     }
 
-    function deleteProfile(id) {
+    async function deleteProfile(id) {
       appState.profiles = appState.profiles.filter(p => p.id !== id);
       appState.selectedProfileIds = appState.selectedProfileIds.filter(pid => pid !== id);
       appState.cycleLogs = appState.cycleLogs.filter(l => l.profileId !== id);
       appState.dailyNotes = appState.dailyNotes.filter(n => n.profileId !== id);
-      saveLocalState();
       renderManageProfilesList();
       renderAll();
-      showToast('Profile removed');
+      lucide.createIcons();
+      const syncRes = await saveLocalState();
+      if (syncRes && syncRes.ok) {
+        showToast('Profile removed & synced to Google Sheets');
+      } else {
+        showToast('Removed locally — Google Sheets sync failed');
+      }
     }
 
     // --- GOOGLE SHEETS BACKEND SYNC ---
@@ -2480,21 +2613,38 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
       modal.classList.remove('flex');
     }
 
-    function updateSyncStatusIndicator() {
+    let remotePushChain = Promise.resolve({ ok: true });
+
+    function updateSyncStatusIndicator(state = null) {
       const dot = document.getElementById('syncStatusDot');
       const statusEl = document.getElementById('gasConnectionStatus');
-      if (appState.gasUrl) {
-        if (dot) {
-          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-          dot.title = 'Connected to Google Sheets';
-        }
-        if (statusEl) statusEl.textContent = 'Connected to Google Sheets Web App.';
-      } else {
+      if (!appState.gasUrl) {
         if (dot) {
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
           dot.title = 'Local Storage Mode';
         }
         if (statusEl) statusEl.textContent = 'Running in Local Storage Mode.';
+        return;
+      }
+
+      if (state === 'syncing') {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          dot.title = 'Syncing with Google Sheets...';
+        }
+        if (statusEl) statusEl.textContent = 'Syncing with Google Sheets...';
+      } else if (state === 'error') {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+          dot.title = 'Google Sheets Sync Error';
+        }
+        if (statusEl) statusEl.textContent = 'Last Google Sheets sync failed.';
+      } else {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+          dot.title = 'Synced with Google Sheets';
+        }
+        if (statusEl) statusEl.textContent = 'Connected to Google Sheets Web App.';
       }
     }
 
@@ -2510,69 +2660,132 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
     }
 
     async function pullFromGoogleSheets(options = {}) {
-      const { silent = false } = options;
+      const { silent = false, isStartup = false } = options;
       if (!appState.gasUrl) {
         if (!silent) showToast('Configure Google Sheets URL first');
-        return;
+        return { ok: false };
       }
+      // Wait for any in-flight save push to finish before pulling
+      await remotePushChain.catch(() => {});
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      updateSyncStatusIndicator('syncing');
       try {
         if (!silent) showToast('Pulling from Google Sheets...');
-        const res = await fetch(appState.gasUrl, { signal: controller.signal });
-        const data = await res.json();
-        if (data && data.status === 'ok') {
-          if (Array.isArray(data.profiles)) {
-            appState.profiles = data.profiles;
-            appState.selectedProfileIds = data.profiles.map(p => p.id);
-          }
-          if (Array.isArray(data.cycleLogs)) appState.cycleLogs = data.cycleLogs;
-          if (Array.isArray(data.dailyNotes)) appState.dailyNotes = data.dailyNotes;
-          saveLocalState(true);
-          renderAll();
-          if (!silent) showToast('Synced from Google Sheets');
+        const cacheBustUrl = appState.gasUrl + (appState.gasUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        const res = await fetch(cacheBustUrl, {
+          method: 'GET',
+          redirect: 'follow',
+          signal: controller.signal
+        });
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (parseErr) {
+          throw new Error('Unexpected response from Web App');
         }
+        if (data && data.status === 'ok') {
+          const remoteProfiles = Array.isArray(data.profiles) ? data.profiles.map(normalizeProfileRecord) : [];
+          const remoteLogs = Array.isArray(data.cycleLogs) ? data.cycleLogs.map(normalizeCycleLogRecord) : [];
+          const remoteNotes = Array.isArray(data.dailyNotes) ? data.dailyNotes.map(normalizeDailyNoteRecord) : [];
+
+          const remoteEmpty = remoteProfiles.length === 0 && remoteLogs.length === 0 && remoteNotes.length === 0;
+          const hasLocalData = appState.profiles.length > 0 || appState.cycleLogs.length > 0 || appState.dailyNotes.length > 0;
+
+          if (isStartup && remoteEmpty && hasLocalData) {
+            await pushToGoogleSheets(true);
+            return { ok: true };
+          }
+
+          appState.profiles = remoteProfiles;
+          appState.selectedProfileIds = remoteProfiles.map(p => p.id);
+          appState.cycleLogs = remoteLogs;
+          appState.dailyNotes = remoteNotes;
+          await saveLocalState(true);
+          renderAll();
+          updateSyncStatusIndicator('ok');
+          if (!silent) showToast('Synced from Google Sheets');
+          return { ok: true };
+        }
+        throw new Error(data && data.message ? data.message : 'Sync failed');
       } catch (err) {
+        updateSyncStatusIndicator('error');
         if (!silent) showToast('Sync failed — check Web App permissions');
+        return { ok: false, error: err && err.message ? err.message : 'Sync failed' };
       } finally {
         clearTimeout(timeoutId);
       }
     }
 
-    async function pushToGoogleSheets(silent = false) {
+    function pushToGoogleSheets(silent = false) {
       if (!appState.gasUrl) {
         if (!silent) showToast('Configure Google Sheets URL first');
-        return;
+        return Promise.resolve({ ok: false, error: 'Missing Web App URL' });
       }
-      pendingSyncRequests++;
-      try {
-        if (!silent) showToast('Pushing to Google Sheets...');
-        await fetch(appState.gasUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+
+      const executePush = async () => {
+        pendingSyncRequests++;
+        updateSyncStatusIndicator('syncing');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        try {
+          if (!silent) showToast('Pushing to Google Sheets...');
+          const payload = {
             action: 'syncAll',
             profiles: appState.profiles,
             cycleLogs: appState.cycleLogs,
             dailyNotes: appState.dailyNotes
-          })
-        });
-        if (!silent) showToast('Data pushed to Google Sheets');
-      } catch (err) {
-        if (!silent) showToast('Push error');
-      } finally {
-        pendingSyncRequests = Math.max(0, pendingSyncRequests - 1);
-      }
+          };
+          const res = await fetch(appState.gasUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          const text = await res.text();
+          let data;
+          try {
+            data = JSON.parse(text);
+          } catch (parseErr) {
+            throw new Error('Invalid response from Google Sheets Web App');
+          }
+          if (!res.ok || !data || data.status !== 'ok') {
+            throw new Error((data && data.message) ? data.message : 'Google Sheets update rejected');
+          }
+          updateSyncStatusIndicator('ok');
+          if (!silent) showToast('Data pushed to Google Sheets');
+          return { ok: true };
+        } catch (err) {
+          updateSyncStatusIndicator('error');
+          if (!silent) showToast('Push error: ' + (err && err.message ? err.message : 'Check Apps Script'));
+          return { ok: false, error: err && err.message ? err.message : 'Push error' };
+        } finally {
+          clearTimeout(timeoutId);
+          pendingSyncRequests = Math.max(0, pendingSyncRequests - 1);
+        }
+      };
+
+      const queued = remotePushChain.then(executePush, executePush);
+      remotePushChain = queued.catch(() => ({ ok: false }));
+      return queued;
     }
 
-    function manualSyncNow() {
-      if (appState.gasUrl) {
-        pullFromGoogleSheets();
-      } else {
-        saveLocalState(true);
-        renderAll();
-        showToast('Local data refreshed');
+    async function manualSyncNow() {
+      const btnIcon = document.querySelector('#syncNowBtn svg, #syncNowBtn i');
+      if (btnIcon) btnIcon.classList.add('animate-spin');
+      try {
+        if (appState.gasUrl) {
+          await pullFromGoogleSheets();
+        } else {
+          await saveLocalState(true);
+          renderAll();
+          showToast('Local data refreshed');
+        }
+      } finally {
+        if (btnIcon) btnIcon.classList.remove('animate-spin');
       }
     }
 
@@ -2679,7 +2892,7 @@ function writeObjectsToSheet_(ss, sheetName, headers, items) {
 
       if (appState.gasUrl) {
         if (statusEl) statusEl.textContent = 'Syncing with Google Sheets...';
-        await pullFromGoogleSheets({ silent: true });
+        await pullFromGoogleSheets({ silent: true, isStartup: true });
       }
 
       const elapsed = Date.now() - startTime;
