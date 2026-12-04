@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LunaSync — Mobile Cycle & Ovulation Tracker</title>
+  <!-- Google Fonts: Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Montserrat', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background-color: #050507;
+      color: #f4f4f5;
+      font-family: 'Montserrat', sans-serif;
+      overflow: hidden;
+      overscroll-behavior-y: none;
+    }
+    /* Liquid glass surfaces */
+    .liquid-glass {
+      background: rgba(16, 16, 20, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .liquid-glass-bottom {
+      background: rgba(14, 14, 18, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Bottom sheet slide-up animation */
+    @keyframes sheetSlideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    @keyframes modalPopIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .sheet-enter {
+      animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @media (min-width: 768px) {
+      .sheet-enter {
+        animation: modalPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+    }
+    @keyframes viewFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter {
+      animation: viewFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Safe area padding for iOS notch / home indicator */
+    .pt-safe {
+      padding-top: max(0.65rem, env(safe-area-inset-top));
+    }
+    .pb-safe {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    }
+    /* Subtle tiled heart pattern background for Fertile window pills */
+    .fertile-heart-pattern {
+      background-color: rgba(24, 24, 30, 0.92);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10'%3E%3Cpath d='M6 8.8S1.5 5.9 1.5 3.1C1.5 1.8 2.5 1 3.7 1c.8 0 1.6.4 2.3 1.2C6.7 1.4 7.5 1 8.3 1c1.2 0 2.2.8 2.2 2.1 0 2.8-4.5 5.7-4.5 5.7z' fill='%23ffffff' fill-opacity='0.14'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 11px 9px;
+    }
+  </style>
+</head>
+<body class="bg-[#050507] text-zinc-100">
+
+  <!-- ADAPTIVE APP SHELL: 100dvh mobile-first frame that expands seamlessly on tablet & desktop -->
+  <div id="appShell" class="relative w-full h-[100dvh] bg-[#09090b] flex flex-col overflow-hidden">
+
+    <!-- 1. STICKY LIQUID-GLASS TOP BAR -->
+    <header class="shrink-0 z-30 liquid-glass border-b border-zinc-800/80 pt-safe pb-2.5 md:py-3">
+      <div class="w-full max-w-[1440px] mx-auto px-3.5 md:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-3">
+          <!-- Brand & Live Sync Dot -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-rose-500/25 via-violet-500/20 to-cyan-500/25 border border-zinc-700/70 flex items-center justify-center shrink-0">
+              <i data-lucide="moon" class="w-4 h-4 text-rose-400"></i>
+            </div>
+            <div class="truncate">
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm md:text-base font-bold tracking-tight text-white">LunaSync</h1>
+                <span id="syncStatusDot" title="Local Storage Mode" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              </div>
+              <p id="headerSubtitle" class="text-[10px] md:text-xs text-zinc-400 truncate">04/12/2026 • Multi-Cycle Tracker</p>
+            </div>
+          </div>
+
+          <!-- DESKTOP/TABLET SEGMENTED NAVIGATION PILLS (Hidden on mobile < 768px) -->
+          <nav class="hidden md:flex items-center p-1 rounded-xl bg-zinc-950/90 border border-zinc-800/90" aria-label="Desktop Navigation">
+            <button onclick="switchView('calendar')" id="desk-nav-calendar" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white transition-all">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-rose-400"></i>
+              <span>Calendar</span>
+            </button>
+            <button onclick="switchView('windows')" id="desk-nav-windows" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-all">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Windows</span>
+            </button>
+            <button onclick="switchView('logs')" id="desk-nav-logs" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-all">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+              <span>Logs</span>
+            </button>
+          </nav>
+
+          <!-- Header Action Controls (Icon-only on mobile, labeled buttons on tablet/desktop) -->
+          <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+            <button onclick="openQuickLogSheet('period')" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white text-xs font-bold shadow-lg shadow-rose-950/50 transition-all active:scale-95">
+              <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+              <span>Quick Log</span>
+            </button>
+            <button onclick="openProfilesModal()" aria-label="Manage Profiles" title="Manage Profiles" class="h-9 px-2.5 md:px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center gap-1.5 text-zinc-300 text-xs font-semibold active:scale-95 transition-transform">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span class="hidden lg:inline">Profiles</span>
+            </button>
+            <button onclick="manualSyncNow()" id="syncNowBtn" aria-label="Sync Now" title="Sync Now" class="w-9 h-9 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 active:scale-95 transition-transform">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+            <button onclick="openSheetsModal()" aria-label="Google Sheets Setup" title="Google Sheets Backend" class="h-9 px-2.5 md:px-3 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center gap-1.5 text-emerald-400 text-xs font-semibold active:scale-95 transition-transform">
+              <i data-lucide="sheet" class="w-4 h-4"></i>
+              <span class="hidden lg:inline">Sheets</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. HORIZONTAL SCROLLABLE MULTI-WOMAN FILTER PILL STRIP -->
+        <div class="mt-2.5 md:mt-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar" id="profileFilterBar">
+            <!-- Populated dynamically with woman toggle chips + quick "+" button -->
+          </div>
+          <span class="hidden md:inline text-[11px] text-zinc-500 shrink-0">Toggle profiles to overlay cycles</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 3. MAIN SCROLLABLE VIEWPORT -->
+    <main id="mainViewport" class="flex-1 overflow-y-auto no-scrollbar">
+      <div class="w-full max-w-[1440px] mx-auto px-3.5 md:px-6 lg:px-8 pt-3 md:pt-5 pb-24 md:pb-8 space-y-4">
+
+        <!-- ==================== VIEW 1: CALENDAR (SPLIT WORKSPACE ON DESKTOP) ==================== -->
+        <section id="view-calendar" class="view-enter">
+          <div class="flex flex-col lg:flex-row lg:items-start gap-4 xl:gap-6">
+
+            <!-- LEFT / PRIMARY COLUMN: INTERACTIVE CALENDAR -->
+            <div class="flex-1 min-w-0 space-y-3">
+              <!-- Month Selector + Phase Key -->
+              <div class="bg-[#121216] border border-zinc-800/90 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <h2 id="calendarMonthLabel" class="text-sm md:text-base font-bold text-white tracking-tight">December 2026</h2>
+                  <button onclick="goToToday()" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] md:text-xs font-semibold text-zinc-200 active:scale-95 transition-colors">
+                    Today
+                  </button>
+                </div>
+
+                <!-- Phase Legend (Inline on md+, wraps cleanly on mobile) -->
+                <div class="flex items-center gap-3 text-[10px] md:text-[11px] text-zinc-400 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-start pt-1.5 sm:pt-0 border-t sm:border-t-0 border-zinc-800/70">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-4 h-3.5 rounded-[4px] bg-rose-500 text-white inline-flex items-center justify-center">
+                      <i data-lucide="droplet" class="w-2.5 h-2.5 fill-current"></i>
+                    </span>
+                    Period
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-4 h-3.5 rounded-[4px] fertile-heart-pattern border border-dashed border-rose-400/70 text-rose-300 inline-flex items-center justify-center">
+                      <i data-lucide="heart" class="w-2.5 h-2.5 fill-current"></i>
+                    </span>
+                    Fertile
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-4 h-3.5 rounded-[4px] bg-amber-500/15 border border-amber-400/70 text-amber-300 inline-flex items-center justify-center">
+                      <i data-lucide="sparkles" class="w-2.5 h-2.5"></i>
+                    </span>
+                    Ovulation
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-300 inline-block"></span> Note
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1 order-2 sm:order-3">
+                  <button onclick="changeMonth(-1)" aria-label="Previous Month" class="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/90 flex items-center justify-center text-zinc-300 active:scale-95">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="changeMonth(1)" aria-label="Next Month" class="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/90 flex items-center justify-center text-zinc-300 active:scale-95">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 7-Column Touch & Click Calendar Grid -->
+              <div id="calendarTouchSurface" class="bg-[#121216] border border-zinc-800/90 rounded-2xl overflow-hidden shadow-lg select-none">
+                <div class="grid grid-cols-7 border-b border-zinc-800/80 bg-zinc-900/60 text-center py-2 md:py-2.5 text-[10px] md:text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  <div>Mon</div>
+                  <div>Tue</div>
+                  <div>Wed</div>
+                  <div>Thu</div>
+                  <div>Fri</div>
+                  <div>Sat</div>
+                  <div>Sun</div>
+                </div>
+                <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-zinc-800/60">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <div class="text-center lg:text-left text-[10px] md:text-[11px] text-zinc-500 pt-0.5">
+                <span class="lg:hidden">Tap any date to inspect cycle details & log symptoms • Swipe left/right to change month</span>
+                <span class="hidden lg:inline">Click any calendar day to inspect cycle phases, fertile windows, and log symptoms in the side panel</span>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN ON DESKTOP (lg+): STICKY LIVE DAY INSPECTOR & QUICK ACTIONS -->
+            <aside class="hidden lg:flex lg:w-[380px] xl:w-[420px] shrink-0 sticky top-4 flex-col bg-[#121216] border border-zinc-800/90 rounded-2xl shadow-xl overflow-hidden max-h-[calc(100dvh-140px)]">
+              <div class="px-4 py-3.5 border-b border-zinc-800/80 bg-zinc-900/40 flex items-center justify-between">
+                <div>
+                  <span id="deskInspectorWeekday" class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Friday</span>
+                  <h3 id="deskInspectorDate" class="text-base font-bold text-white">04/12/2026</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-zinc-800/80 border border-zinc-700/70 text-[10px] font-semibold text-zinc-300">
+                  Day Inspector
+                </span>
+              </div>
+
+              <!-- Live Scrollable Day Details -->
+              <div id="deskDayDetailContent" class="p-4 overflow-y-auto no-scrollbar space-y-3 flex-1">
+                <!-- Populated dynamically -->
+              </div>
+
+              <!-- Quick Action Bar -->
+              <div class="p-3.5 border-t border-zinc-800/90 bg-zinc-950/90 grid grid-cols-3 gap-2">
+                <button onclick="quickActionFromDay('start')" class="py-2.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors">
+                  <i data-lucide="droplet" class="w-3.5 h-3.5"></i>
+                  <span>Start Period</span>
+                </button>
+                <button onclick="quickActionFromDay('end')" class="py-2.5 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors">
+                  <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>End Period</span>
+                </button>
+                <button onclick="quickActionFromDay('note')" class="py-2.5 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-colors">
+                  <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <span>+ Note</span>
+                </button>
+              </div>
+            </aside>
+
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: WINDOWS (TIMELINE & MILESTONES) ==================== -->
+        <section id="view-windows" class="hidden space-y-4 view-enter">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm md:text-base font-bold text-white">Fertile & Ovulation Windows</h2>
+              <p class="text-[11px] md:text-xs text-zinc-400">Live cycle progress & 30-day predictions across profiles</p>
+            </div>
+            <span id="windowsCountBadge" class="text-[10px] md:text-xs font-semibold px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
+              3 active
+            </span>
+          </div>
+
+          <!-- Responsive Grid: 1 col mobile -> 2 col tablet -> 3 col desktop -->
+          <div id="timelineCardsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- 30-Day Upcoming Milestones Feed -->
+          <div class="bg-[#121216] border border-zinc-800/90 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs md:text-sm font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                Next 30 Days Milestones
+              </h3>
+              <span class="text-[10px] md:text-xs text-zinc-500">Select milestone to inspect date</span>
+            </div>
+            <div id="upcomingMilestonesList" class="grid grid-cols-1 md:grid-cols-2 gap-x-6 divide-y md:divide-y-0 divide-zinc-800/70">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: LOGS & ANALYTICS ==================== -->
+        <section id="view-logs" class="hidden space-y-4 view-enter">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm md:text-base font-bold text-white">Cycle Averages & Logs</h2>
+              <p class="text-[11px] md:text-xs text-zinc-400">Calculated durations & recorded menstrual history</p>
+            </div>
+            <button onclick="openQuickLogSheet('period')" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 active:scale-95">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log Period
+            </button>
+          </div>
+
+          <!-- Per-Woman Stat Cards: 1 col mobile -> 2 col tablet -> 3 col desktop -->
+          <div id="analyticsStatsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- History Section: Mobile Touch Cards (< 768px) + Full Responsive Desktop Table (>= 768px) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-0.5">
+              <h3 class="text-xs md:text-sm font-bold text-zinc-200">Recorded Period Entries</h3>
+              <span id="logCountBadge" class="text-[10px] md:text-xs text-zinc-500">0 logs</span>
+            </div>
+
+            <!-- Mobile Card List (< 768px) -->
+            <div id="cycleLogsCardList" class="md:hidden space-y-2">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Desktop/Tablet Full Data Table (>= 768px) -->
+            <div class="hidden md:block bg-[#121216] border border-zinc-800/90 rounded-2xl overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-zinc-800/80 bg-zinc-900/60 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    <th class="py-3 px-4">Woman</th>
+                    <th class="py-3 px-4">Start Date</th>
+                    <th class="py-3 px-4">End Date</th>
+                    <th class="py-3 px-4">Duration</th>
+                    <th class="py-3 px-4">Notes</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cycleLogsTableBody" class="divide-y divide-zinc-800/60 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- 4. MOBILE THUMB-ZONE FLOATING ACTION BUTTON (Hidden on md+ where top bar has Quick Log) -->
+    <button onclick="openQuickLogSheet('period')" aria-label="Quick Log" class="md:hidden fixed right-4 bottom-[74px] z-30 flex items-center gap-1.5 px-4 py-3 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white text-xs font-bold shadow-xl shadow-rose-950/70 border border-rose-400/30 active:scale-95 transition-transform">
+      <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+      <span>Log</span>
+    </button>
+
+    <!-- 5. MOBILE FIXED BOTTOM TAB NAVIGATION BAR (Hidden on md+ where top bar has segmented nav) -->
+    <nav class="md:hidden shrink-0 z-30 liquid-glass-bottom border-t border-zinc-800/90 px-3 pt-1.5 pb-safe" aria-label="Bottom Navigation">
+      <div class="grid grid-cols-3 gap-1">
+        <button onclick="switchView('calendar')" id="nav-calendar" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-white bg-zinc-800/80 transition-all active:scale-95">
+          <i data-lucide="calendar" class="w-4 h-4 mb-0.5 text-rose-400"></i>
+          <span class="text-[10px] font-bold tracking-wide">Calendar</span>
+        </button>
+        <button onclick="switchView('windows')" id="nav-windows" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-400 hover:text-zinc-200 transition-all active:scale-95">
+          <i data-lucide="sparkles" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[10px] font-semibold tracking-wide">Windows</span>
+        </button>
+        <button onclick="switchView('logs')" id="nav-logs" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-400 hover:text-zinc-200 transition-all active:scale-95">
+          <i data-lucide="clipboard-list" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[10px] font-semibold tracking-wide">Logs</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== ADAPTIVE MODAL / BOTTOM SHEET: DAY DETAIL ==================== -->
+    <div id="dayDetailSheet" class="fixed inset-0 z-50 hidden flex-col justify-end md:justify-center md:items-center md:p-4 bg-black/75 backdrop-blur-xs" onclick="if(event.target===this) closeDaySheet()">
+      <div class="w-full max-w-[460px] md:max-w-lg mx-auto bg-[#121216] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl shadow-2xl sheet-enter flex flex-col max-h-[85dvh]">
+        <!-- Mobile Drag Handle -->
+        <div class="md:hidden w-full flex justify-center pt-2.5 pb-1" onclick="closeDaySheet()">
+          <div class="w-10 h-1 rounded-full bg-zinc-700"></div>
+        </div>
+
+        <!-- Header -->
+        <div class="px-4 md:px-5 pb-3 pt-1 md:pt-4 border-b border-zinc-800/80 flex items-center justify-between">
+          <div>
+            <span id="sheetWeekdayName" class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Friday</span>
+            <h3 id="sheetDateDisplay" class="text-base font-bold text-white">04/12/2026</h3>
+          </div>
+          <button onclick="closeDaySheet()" aria-label="Close" class="w-8 h-8 rounded-full bg-zinc-800/90 hover:bg-zinc-700 flex items-center justify-center text-zinc-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Scrollable Woman Details -->
+        <div id="dayDetailContent" class="p-4 md:p-5 overflow-y-auto no-scrollbar space-y-3 flex-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Quick Action Bar -->
+        <div class="p-3.5 md:p-4 pb-safe md:pb-4 border-t border-zinc-800/90 bg-zinc-950/90 md:rounded-b-3xl grid grid-cols-3 gap-2">
+          <button onclick="quickActionFromDay('start')" class="py-2.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex flex-col items-center justify-center gap-1 active:scale-95">
+            <i data-lucide="droplet" class="w-3.5 h-3.5"></i>
+            <span>Start Period</span>
+          </button>
+          <button onclick="quickActionFromDay('end')" class="py-2.5 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 active:scale-95">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>End Period</span>
+          </button>
+          <button onclick="quickActionFromDay('note')" class="py-2.5 px-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 active:scale-95">
+            <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>+ Note</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ADAPTIVE MODAL / BOTTOM SHEET: QUICK LOG ==================== -->
+    <div id="quickLogSheet" class="fixed inset-0 z-50 hidden flex-col justify-end md:justify-center md:items-center md:p-4 bg-black/75 backdrop-blur-xs" onclick="if(event.target===this) closeQuickLogSheet()">
+      <div class="w-full max-w-[460px] md:max-w-lg mx-auto bg-[#121216] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl shadow-2xl sheet-enter flex flex-col max-h-[88dvh]">
+        <div class="md:hidden w-full flex justify-center pt-2.5 pb-1" onclick="closeQuickLogSheet()">
+          <div class="w-10 h-1 rounded-full bg-zinc-700"></div>
+        </div>
+
+        <div class="px-4 md:px-5 pb-3 pt-1 md:pt-4 border-b border-zinc-800/80 flex items-center justify-between">
+          <h3 id="quickLogTitle" class="text-sm md:text-base font-bold text-white">Quick Log Entry</h3>
+          <button onclick="closeQuickLogSheet()" class="w-8 h-8 rounded-full bg-zinc-800/90 hover:bg-zinc-700 flex items-center justify-center text-zinc-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Mode Switcher Pill -->
+        <div class="px-4 md:px-5 pt-3">
+          <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
+            <button type="button" id="logModePeriodBtn" onclick="setQuickLogMode('period')" class="py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white transition-all">
+              Period Log
+            </button>
+            <button type="button" id="logModeNoteBtn" onclick="setQuickLogMode('note')" class="py-1.5 rounded-lg text-xs font-semibold text-zinc-400 transition-all">
+              Daily Note / Symptom
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 md:p-5 pb-safe md:pb-5 overflow-y-auto no-scrollbar">
+          <!-- FORM A: PERIOD LOG -->
+          <form id="periodLogForm" onsubmit="saveCycleLog(event)" class="space-y-3">
+            <input type="hidden" id="editLogId" value="" />
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Woman / Profile</label>
+              <select id="logProfileSelect" required class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500/60"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Start Date</label>
+                <input type="date" id="logStartDate" required class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500/60" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">End Date (Optional)</label>
+                <input type="date" id="logEndDate" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500/60" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Notes / Flow</label>
+              <input type="text" id="logNotesInput" placeholder="e.g., Medium flow, mild cramps..." class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500/60" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-lg shadow-rose-950/50 active:scale-98">
+              Save Period Entry
+            </button>
+          </form>
+
+          <!-- FORM B: DAILY NOTE / SYMPTOM -->
+          <form id="dailyNoteForm" onsubmit="saveDayNote(event)" class="hidden space-y-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Woman / Profile</label>
+              <select id="noteProfileSelect" required class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Date</label>
+              <input type="date" id="noteDateInput" required class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Quick Tap Symptoms</label>
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <button type="button" onclick="appendSymptomTag('Ovulation pain')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-semibold text-zinc-300">+ Ovulation pain</button>
+                <button type="button" onclick="appendSymptomTag('Peak fertile mucus')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-semibold text-zinc-300">+ Fertile CM</button>
+                <button type="button" onclick="appendSymptomTag('Cramps')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-semibold text-zinc-300">+ Cramps</button>
+                <button type="button" onclick="appendSymptomTag('High energy')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-semibold text-zinc-300">+ High energy</button>
+              </div>
+              <textarea id="dayNoteText" rows="2" required placeholder="Write observation or symptom..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none"></textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold active:scale-98">
+              Save Daily Note
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ADAPTIVE MODAL / BOTTOM SHEET: MANAGE PROFILES ==================== -->
+    <div id="profilesModal" class="fixed inset-0 z-50 hidden flex-col justify-end md:justify-center md:items-center md:p-4 bg-black/75 backdrop-blur-xs" onclick="if(event.target===this) closeProfilesModal()">
+      <div class="w-full max-w-[460px] md:max-w-lg mx-auto bg-[#121216] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl shadow-2xl sheet-enter flex flex-col max-h-[88dvh]">
+        <div class="md:hidden w-full flex justify-center pt-2.5 pb-1" onclick="closeProfilesModal()">
+          <div class="w-10 h-1 rounded-full bg-zinc-700"></div>
+        </div>
+        <div class="px-4 md:px-5 pb-3 pt-1 md:pt-4 border-b border-zinc-800 flex items-center justify-between">
+          <h3 class="text-sm md:text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-violet-400"></i>
+            Manage Profiles
+          </h3>
+          <button onclick="closeProfilesModal()" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center text-zinc-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-4 md:p-5 pb-safe md:pb-5 overflow-y-auto no-scrollbar space-y-4">
+          <div id="manageProfilesList" class="space-y-2"></div>
+
+          <form id="profileForm" onsubmit="saveProfile(event)" class="pt-3 border-t border-zinc-800 space-y-3">
+            <input type="hidden" id="editProfileId" value="" />
+            <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400" id="profileFormTitle">Add New Woman</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Name</label>
+                <input type="text" id="profileNameInput" required placeholder="e.g., Clara" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Accent Color</label>
+                <select id="profileColorInput" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
+                  <option value="rose">Rose</option>
+                  <option value="violet">Violet</option>
+                  <option value="emerald">Emerald</option>
+                  <option value="amber">Amber</option>
+                  <option value="cyan">Cyan</option>
+                  <option value="fuchsia">Fuchsia</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Cycle (d)</label>
+                <input type="number" id="profileCycleLenInput" min="20" max="45" value="28" required class="w-full px-2.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Period (d)</label>
+                <input type="number" id="profilePeriodLenInput" min="2" max="10" value="5" required class="w-full px-2.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Luteal (d)</label>
+                <input type="number" id="profileLutealLenInput" min="10" max="18" value="14" required class="w-full px-2.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold">
+                Save Profile
+              </button>
+              <button type="button" onclick="resetProfileForm()" id="cancelEditProfileBtn" class="hidden px-3 py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ADAPTIVE MODAL / BOTTOM SHEET: GOOGLE SHEETS BACKEND ==================== -->
+    <div id="sheetsModal" class="fixed inset-0 z-50 hidden flex-col justify-end md:justify-center md:items-center md:p-4 bg-black/80 backdrop-blur-xs" onclick="if(event.target===this) closeSheetsModal()">
+      <div class="w-full max-w-[460px] md:max-w-xl mx-auto bg-[#121216] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl shadow-2xl sheet-enter flex flex-col max-h-[90dvh]">
+        <div class="md:hidden w-full flex justify-center pt-2.5 pb-1" onclick="closeSheetsModal()">
+          <div class="w-10 h-1 rounded-full bg-zinc-700"></div>
+        </div>
+        <div class="px-4 md:px-5 pb-3 pt-1 md:pt-4 border-b border-zinc-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sheet" class="w-4 h-4 text-emerald-400"></i>
+            <h3 class="text-sm md:text-base font-bold text-white">Google Sheets Sync</h3>
+          </div>
+          <button onclick="closeSheetsModal()" class="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 flex items-center justify-center text-zinc-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-4 md:p-5 pb-safe md:pb-5 overflow-y-auto no-scrollbar space-y-4">
+          <div class="space-y-2">
+            <label class="block text-[11px] font-semibold text-zinc-300">Google Apps Script Web App URL</label>
+            <input type="url" id="gasWebAppUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-emerald-500/60" />
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="saveAndTestGasUrl()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-zinc-950 font-bold text-xs">
+                Connect & Pull
+              </button>
+              <button onclick="pushToGoogleSheets()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5">
+                <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-400"></i> Push Data
+              </button>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span id="gasConnectionStatus" class="text-[10px] text-zinc-400">Running in Local Storage Mode.</span>
+              <button onclick="resetDemoData()" class="text-[10px] text-zinc-500 underline">Reset Demo</button>
+            </div>
+          </div>
+
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-zinc-200">Apps Script Code</span>
+              <button onclick="copyAppsScriptCode()" id="copyGasBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-[10px] font-bold">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                <span>Copy Code</span>
+              </button>
+            </div>
+            <ol class="text-[10px] text-zinc-400 list-decimal list-inside space-y-0.5 leading-relaxed">
+              <li>Open a Google Sheet &rarr; <strong class="text-zinc-200">Extensions &rarr; Apps Script</strong>.</li>
+              <li>Paste code, click <strong class="text-zinc-200">Deploy &rarr; New deployment &rarr; Web app</strong>.</li>
+              <li>Set <em>Execute as: Me</em> &amp; <em>Access: Anyone</em>, then paste URL above.</li>
+            </ol>
+            <pre id="appsScriptCodeBlock" class="p-2.5 rounded-lg bg-[#09090b] border border-zinc-800/80 text-[10px] text-emerald-300/90 overflow-x-auto max-h-48 leading-relaxed font-mono select-all"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST FEEDBACK PILL -->
+    <div id="toastBanner" class="fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-3.5 py-2 rounded-full bg-zinc-900/95 border border-zinc-700 text-[11px] md:text-xs font-semibold text-white shadow-2xl whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+      <span id="toastMessage">Saved</span>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, COLOR PALETTE & GOOGLE APPS SCRIPT TEMPLATE
+    // =========================================================================
+    const TODAY = new Date();
+    TODAY.setHours(0, 0, 0, 0);
+
+    const COLOR_MAP = {
+      rose: {
+        dot: 'bg-rose-500',
+        bgSolid: 'bg-rose-500',
+        bgSoft: 'bg-rose-500/20',
+        border: 'border-rose-500/50',
+        text: 'text-rose-300',
+        pillActive: 'bg-rose-500/20 border-rose-500/60 text-rose-200'
+      },
+      violet: {
+        dot: 'bg-violet-500',
+        bgSolid: 'bg-violet-500',
+        bgSoft: 'bg-violet-500/20',
+        border: 'border-violet-500/50',
+        text: 'text-violet-300',
+        pillActive: 'bg-violet-500/20 border-violet-500/60 text-violet-200'
+      },
+      emerald: {
+        dot: 'bg-emerald-500',
+        bgSolid: 'bg-emerald-500',
+        bgSoft: 'bg-emerald-500/20',
+        border: 'border-emerald-500/50',
+        text: 'text-emerald-300',
+        pillActive: 'bg-emerald-500/20 border-emerald-500/60 text-emerald-200'
+      },
+      amber: {
+        dot: 'bg-amber-500',
+        bgSolid: 'bg-amber-500',
+        bgSoft: 'bg-amber-500/20',
+        border: 'border-amber-500/50',
+        text: 'text-amber-300',
+        pillActive: 'bg-amber-500/20 border-amber-500/60 text-amber-200'
+      },
+      cyan: {
+        dot: 'bg-cyan-500',
+        bgSolid: 'bg-cyan-500',
+        bgSoft: 'bg-cyan-500/20',
+        border: 'border-cyan-500/50',
+        text: 'text-cyan-300',
+        pillActive: 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200'
+      },
+      fuchsia: {
+        dot: 'bg-fuchsia-500',
+        bgSolid: 'bg-fuchsia-500',
+        bgSoft: 'bg-fuchsia-500/20',
+        border: 'border-fuchsia-500/50',
+        text: 'text-fuchsia-300',
+        pillActive: 'bg-fuchsia-500/20 border-fuchsia-500/60 text-fuchsia-200'
+      }
+    };
+
+    const GAS_BACKEND_CODE = `// LunaSync Google Apps Script Backend (doGet & doPost)
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const profiles = readSheetAsObjects_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength']);
+  const cycleLogs = readSheetAsObjects_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes']);
+  const dailyNotes = readSheetAsObjects_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note']);
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'ok',
+    profiles: profiles,
+    cycleLogs: cycleLogs,
+    dailyNotes: dailyNotes
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const payload = JSON.parse(e.postData.contents || '{}');
+  if (payload.action === 'syncAll') {
+    writeObjectsToSheet_(ss, 'Profiles', ['id', 'name', 'color', 'avgCycleLength', 'avgPeriodLength', 'lutealLength'], payload.profiles || []);
+    writeObjectsToSheet_(ss, 'CycleLogs', ['id', 'profileId', 'startDate', 'endDate', 'notes'], payload.cycleLogs || []);
+    writeObjectsToSheet_(ss, 'DailyNotes', ['id', 'profileId', 'date', 'note'], payload.dailyNotes || []);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function readSheetAsObjects_(ss, sheetName, headers) {
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(headers);
+    return [];
+  }
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  const cols = rows[0];
+  return rows.slice(1).map(row => {
+    const obj = {};
+    cols.forEach((col, i) => { obj[col] = row[i] !== undefined ? String(row[i]) : ''; });
+    return obj;
+  });
+}
+
+function writeObjectsToSheet_(ss, sheetName, headers, items) {
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) sheet = ss.insertSheet(sheetName);
+  sheet.clearContents();
+  sheet.appendRow(headers);
+  if (items.length > 0) {
+    const data = items.map(item => headers.map(h => item[h] !== undefined ? item[h] : ''));
+    sheet.getRange(2, 1, data.length, headers.length).setValues(data);
+  }
+}`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE & DATE UTILITIES
+    // =========================================================================
+    const appState = {
+      profiles: [],
+      cycleLogs: [],
+      dailyNotes: [],
+      selectedProfileIds: [],
+      currentMonth: TODAY.getMonth(),
+      currentYear: TODAY.getFullYear(),
+      selectedDayISO: toISODate(TODAY),
+      activeView: 'calendar',
+      gasUrl: ''
+    };
+
+    function toISODate(dateObj) {
+      if (typeof dateObj === 'string') return dateObj.slice(0, 10);
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODate(isoStr) {
+      if (isoStr instanceof Date) {
+        const copy = new Date(isoStr.getTime());
+        copy.setHours(0, 0, 0, 0);
+        return copy;
+      }
+      const [y, m, d] = String(isoStr).slice(0, 10).split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      dt.setHours(0, 0, 0, 0);
+      return dt;
+    }
+
+    function formatDDMMYYYY(dateInput) {
+      const dt = parseISODate(dateInput);
+      const d = String(dt.getDate()).padStart(2, '0');
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const y = dt.getFullYear();
+      return `${d}/${m}/${y}`;
+    }
+
+    function addDays(dateInput, days) {
+      const dt = parseISODate(dateInput);
+      dt.setDate(dt.getDate() + days);
+      return dt;
+    }
+
+    function diffDays(dateA, dateB) {
+      const a = parseISODate(dateA);
+      const b = parseISODate(dateB);
+      return Math.round((b - a) / 86400000);
+    }
+
+    // =========================================================================
+    // 3. DEMO DATA & LOCAL STORAGE PERSISTENCE
+    // =========================================================================
+    function buildDefaultDemoData() {
+      const p1Start1 = toISODate(addDays(TODAY, -38));
+      const p1End1 = toISODate(addDays(TODAY, -34));
+      const p1Start2 = toISODate(addDays(TODAY, -10));
+      const p1End2 = toISODate(addDays(TODAY, -6));
+
+      const p2Start1 = toISODate(addDays(TODAY, -31));
+      const p2End1 = toISODate(addDays(TODAY, -27));
+      const p2Start2 = toISODate(addDays(TODAY, -2));
+      const p2End2 = toISODate(addDays(TODAY, 2));
+
+      const p3Start1 = toISODate(addDays(TODAY, -48));
+      const p3End1 = toISODate(addDays(TODAY, -44));
+      const p3Start2 = toISODate(addDays(TODAY, -18));
+      const p3End2 = toISODate(addDays(TODAY, -14));
+
+      return {
+        profiles: [
+          { id: 'prof_sophia', name: 'Sophia', color: 'rose', avgCycleLength: 28, avgPeriodLength: 5, lutealLength: 14 },
+          { id: 'prof_maya', name: 'Maya', color: 'violet', avgCycleLength: 29, avgPeriodLength: 5, lutealLength: 14 },
+          { id: 'prof_elena', name: 'Elena', color: 'cyan', avgCycleLength: 30, avgPeriodLength: 5, lutealLength: 14 }
+        ],
+        cycleLogs: [
+          { id: 'log_1', profileId: 'prof_sophia', startDate: p1Start1, endDate: p1End1, notes: 'Normal flow' },
+          { id: 'log_2', profileId: 'prof_sophia', startDate: p1Start2, endDate: p1End2, notes: 'Mild cramps Day 1' },
+          { id: 'log_3', profileId: 'prof_maya', startDate: p2Start1, endDate: p2End1, notes: 'Regular cycle' },
+          { id: 'log_4', profileId: 'prof_maya', startDate: p2Start2, endDate: p2End2, notes: 'Active period' },
+          { id: 'log_5', profileId: 'prof_elena', startDate: p3Start1, endDate: p3End1, notes: 'Steady' },
+          { id: 'log_6', profileId: 'prof_elena', startDate: p3Start2, endDate: p3End2, notes: 'Completed' }
+        ],
+        dailyNotes: [
+          { id: 'note_1', profileId: 'prof_sophia', date: toISODate(addDays(TODAY, 4)), note: 'Peak fertile mucus expected' },
+          { id: 'note_2', profileId: 'prof_maya', date: toISODate(TODAY), note: 'Hydration & light yoga' },
+          { id: 'note_3', profileId: 'prof_elena', date: toISODate(addDays(TODAY, -2)), note: 'Ovulation twinge' }
+        ]
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem('lunasync_mobile_v2');
+        const savedUrl = localStorage.getItem('lunasync_gas_url') || '';
+        appState.gasUrl = savedUrl;
+
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState.profiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
+          appState.cycleLogs = Array.isArray(parsed.cycleLogs) ? parsed.cycleLogs : [];
+          appState.dailyNotes = Array.isArray(parsed.dailyNotes) ? parsed.dailyNotes : [];
+        } else {
+          const demo = buildDefaultDemoData();
+          appState.profiles = demo.profiles;
+          appState.cycleLogs = demo.cycleLogs;
+          appState.dailyNotes = demo.dailyNotes;
+          saveLocalState(true);
+        }
+        appState.selectedProfileIds = appState.profiles.map(p => p.id);
+      } catch (err) {
+        const demo = buildDefaultDemoData();
+        appState.profiles = demo.profiles;
+        appState.cycleLogs = demo.cycleLogs;
+        appState.dailyNotes = demo.dailyNotes;
+        appState.selectedProfileIds = appState.profiles.map(p => p.id);
+      }
+    }
+
+    function saveLocalState(skipRemotePush = false) {
+      localStorage.setItem('lunasync_mobile_v2', JSON.stringify({
+        profiles: appState.profiles,
+        cycleLogs: appState.cycleLogs,
+        dailyNotes: appState.dailyNotes
+      }));
+      if (!skipRemotePush && appState.gasUrl) {
+        pushToGoogleSheets(true);
+      }
+    }
+
+    // =========================================================================
+    // 4. CYCLE & OVULATION CALCULATION ENGINE
+    // =========================================================================
+    function getProfileLogsSorted(profileId) {
+      return appState.cycleLogs
+        .filter(l => l.profileId === profileId && l.startDate)
+        .sort((a, b) => parseISODate(a.startDate) - parseISODate(b.startDate));
+    }
+
+    function getCalculatedStats(profile) {
+      const logs = getProfileLogsSorted(profile.id);
+      let avgCycle = Number(profile.avgCycleLength) || 28;
+      let avgPeriod = Number(profile.avgPeriodLength) || 5;
+
+      if (logs.length >= 2) {
+        let totalDiff = 0;
+        let count = 0;
+        for (let i = 1; i < logs.length; i++) {
+          const d = diffDays(logs[i - 1].startDate, logs[i].startDate);
+          if (d >= 18 && d <= 45) {
+            totalDiff += d;
+            count++;
+          }
+        }
+        if (count > 0) avgCycle = Math.round(totalDiff / count);
+      }
+
+      const completedLogs = logs.filter(l => l.endDate);
+      if (completedLogs.length > 0) {
+        let totalPeriod = 0;
+        completedLogs.forEach(l => {
+          const len = diffDays(l.startDate, l.endDate) + 1;
+          if (len >= 2 && len <= 12) totalPeriod += len;
+        });
+        if (totalPeriod > 0) avgPeriod = Math.round(totalPeriod / completedLogs.length);
+      }
+
+      return { avgCycle, avgPeriod, logs };
+    }
+
+    function getDayStatusForProfile(profile, targetDate) {
+      const target = parseISODate(targetDate);
+      const targetISO = toISODate(target);
+      const { avgCycle, avgPeriod, logs } = getCalculatedStats(profile);
+      const luteal = Number(profile.lutealLength) || 14;
+      const notes = appState.dailyNotes.filter(n => n.profileId === profile.id && n.date === targetISO);
+
+      if (!logs.length) {
+        return {
+          status: 'none',
+          phaseName: 'No Logs',
+          cycleDay: null,
+          cycleTotal: avgCycle,
+          probability: '—',
+          fertileRange: 'Log a period first',
+          nextPeriodStr: '—',
+          notes
+        };
+      }
+
+      // Check if target falls directly within any recorded period log
+      for (const log of logs) {
+        const start = parseISODate(log.startDate);
+        const end = log.endDate ? parseISODate(log.endDate) : addDays(start, avgPeriod - 1);
+        if (target >= start && target <= end) {
+          const cycleDay = diffDays(start, target) + 1;
+          const nextStart = addDays(start, avgCycle);
+          const ovDate = addDays(nextStart, -luteal);
+          return {
+            status: 'period',
+            phaseName: 'Menstruation',
+            cycleDay,
+            cycleTotal: avgCycle,
+            probability: 'Very Low (<2%)',
+            fertileRange: `${formatDDMMYYYY(addDays(ovDate, -5))} – ${formatDDMMYYYY(addDays(ovDate, 1))}`,
+            nextPeriodStr: formatDDMMYYYY(nextStart),
+            notes
+          };
+        }
+      }
+
+      // Find anchor cycle start date (latest log <= target, or earliest log if target precedes all logs)
+      let anchorStart = parseISODate(logs[0].startDate);
+      for (const log of logs) {
+        const s = parseISODate(log.startDate);
+        if (s <= target) anchorStart = s;
+      }
+
+      const rawDiff = diffDays(anchorStart, target);
+      const cycleIndex = Math.floor(rawDiff / avgCycle);
+      const cycleStart = addDays(anchorStart, cycleIndex * avgCycle);
+      const cycleDay = diffDays(cycleStart, target) + 1;
+      const nextPeriod = addDays(cycleStart, avgCycle);
+      const ovulationDate = addDays(nextPeriod, -luteal);
+      const ovDayNum = diffDays(cycleStart, ovulationDate) + 1;
+
+      const fertileRange = `${formatDDMMYYYY(addDays(ovulationDate, -5))} – ${formatDDMMYYYY(addDays(ovulationDate, 1))}`;
+      const nextPeriodStr = formatDDMMYYYY(nextPeriod);
+
+      // Predicted future period days
+      if (cycleIndex > 0 && cycleDay >= 1 && cycleDay <= avgPeriod) {
+        return {
+          status: 'period',
+          phaseName: 'Predicted Period',
+          cycleDay,
+          cycleTotal: avgCycle,
+          probability: 'Very Low (<2%)',
+          fertileRange,
+          nextPeriodStr: formatDDMMYYYY(cycleStart),
+          notes
+        };
+      }
+
+      if (cycleDay === ovDayNum) {
+        return {
+          status: 'ovulation',
+          phaseName: 'Peak Ovulation',
+          cycleDay,
+          cycleTotal: avgCycle,
+          probability: 'Peak (~33%)',
+          fertileRange,
+          nextPeriodStr,
+          notes
+        };
+      }
+
+      if (cycleDay >= ovDayNum - 5 && cycleDay <= ovDayNum + 1) {
+        return {
+          status: 'fertile',
+          phaseName: 'Fertile Window',
+          cycleDay,
+          cycleTotal: avgCycle,
+          probability: 'High (15–28%)',
+          fertileRange,
+          nextPeriodStr,
+          notes
+        };
+      }
+
+      if (cycleDay < ovDayNum - 5) {
+        return {
+          status: 'follicular',
+          phaseName: 'Follicular Phase',
+          cycleDay,
+          cycleTotal: avgCycle,
+          probability: 'Low (~5%)',
+          fertileRange,
+          nextPeriodStr,
+          notes
+        };
+      }
+
+      return {
+        status: 'luteal',
+        phaseName: 'Luteal Phase',
+        cycleDay,
+        cycleTotal: avgCycle,
+        probability: 'Very Low (<3%)',
+        fertileRange,
+        nextPeriodStr,
+        notes
+      };
+    }
+
+    // =========================================================================
+    // 5. PROFILE FILTER BAR (MULTI-SELECT CHECKBOX PILLS)
+    // =========================================================================
+    function renderProfileFilterBar() {
+      const bar = document.getElementById('profileFilterBar');
+      if (!bar) return;
+
+      const pillsHtml = appState.profiles.map(p => {
+        const theme = COLOR_MAP[p.color] || COLOR_MAP.rose;
+        const checked = appState.selectedProfileIds.includes(p.id);
+        return `
+          <button type="button" onclick="toggleProfileFilter('${p.id}')" aria-pressed="${checked}" class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 ${
+            checked
+              ? theme.pillActive
+              : 'bg-zinc-900/70 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+          }">
+            <span class="w-2.5 h-2.5 rounded-full ${checked ? theme.dot : 'bg-zinc-600'}"></span>
+            <span>${escapeHtml(p.name)}</span>
+            ${checked ? `<i data-lucide="check" class="w-3 h-3 opacity-85"></i>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      bar.innerHTML = `
+        ${pillsHtml}
+        <button type="button" onclick="openProfilesModal()" aria-label="Add Woman" title="Add or Edit Profiles" class="shrink-0 w-7 h-7 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-white active:scale-95">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+    }
+
+    function toggleProfileFilter(profileId) {
+      if (appState.selectedProfileIds.includes(profileId)) {
+        appState.selectedProfileIds = appState.selectedProfileIds.filter(id => id !== profileId);
+      } else {
+        appState.selectedProfileIds.push(profileId);
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. ADAPTIVE UI RENDERING
+    // =========================================================================
+    function renderAll() {
+      document.getElementById('headerSubtitle').textContent = `${formatDDMMYYYY(TODAY)} • Multi-Cycle Tracker`;
+      renderProfileFilterBar();
+      renderCalendar();
+      renderDesktopDayInspector();
+      renderWindowsView();
+      renderLogsView();
+      updateSyncStatusIndicator();
+      lucide.createIcons();
+    }
+// ... existing code ... -->
+    // --- VIEW 1: ADAPTIVE 7-COLUMN CALENDAR ---
+    function renderCalendar() {
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      document.getElementById('calendarMonthLabel').textContent = `${monthNames[appState.currentMonth]} ${appState.currentYear}`;
+
+      const firstDayOfMonth = new Date(appState.currentYear, appState.currentMonth, 1);
+      let startWeekday = firstDayOfMonth.getDay() - 1;
+      if (startWeekday < 0) startWeekday = 6;
+
+      const daysInMonth = new Date(appState.currentYear, appState.currentMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(appState.currentYear, appState.currentMonth, 0).getDate();
+      const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+
+      const activeProfiles = appState.profiles.filter(p => appState.selectedProfileIds.includes(p.id));
+      const todayISO = toISODate(TODAY);
+
+      let html = '';
+
+      for (let i = 0; i < totalCells; i++) {
+        let cellDate;
+        let isCurrentMonth = true;
+
+        if (i < startWeekday) {
+          cellDate = new Date(appState.currentYear, appState.currentMonth - 1, prevMonthDays - startWeekday + i + 1);
+          isCurrentMonth = false;
+        } else if (i >= startWeekday + daysInMonth) {
+          cellDate = new Date(appState.currentYear, appState.currentMonth + 1, i - (startWeekday + daysInMonth) + 1);
+          isCurrentMonth = false;
+        } else {
+          cellDate = new Date(appState.currentYear, appState.currentMonth, i - startWeekday + 1);
+        }
+
+        const iso = toISODate(cellDate);
+        const isToday = iso === todayISO;
+        const isSelected = iso === appState.selectedDayISO;
+        let hasAnyNote = false;
+
+        let barsHtml = '';
+        activeProfiles.forEach(profile => {
+          const info = getDayStatusForProfile(profile, cellDate);
+          const theme = COLOR_MAP[profile.color] || COLOR_MAP.rose;
+          if (info.notes && info.notes.length > 0) hasAnyNote = true;
+
+          if (info.status === 'period') {
+            barsHtml += `
+              <div class="w-full h-3.5 md:h-4 px-1 md:px-1.5 rounded-[4px] md:rounded-md ${theme.bgSolid} text-white text-[8px] md:text-[10px] font-bold flex items-center justify-between gap-0.5 leading-none truncate">
+                <span class="truncate md:hidden">${escapeHtml(profile.name[0])}</span>
+                <span class="truncate hidden md:inline">${escapeHtml(profile.name)}</span>
+                <i data-lucide="droplet" class="w-2.5 h-2.5 fill-current shrink-0"></i>
+              </div>
+            `;
+          } else if (info.status === 'ovulation') {
+            barsHtml += `
+              <div class="w-full h-3.5 md:h-4 px-1 md:px-1.5 rounded-[4px] md:rounded-md ${theme.bgSoft} border ${theme.border} ${theme.text} text-[8px] md:text-[10px] font-bold flex items-center justify-between gap-0.5 leading-none truncate">
+                <span class="truncate md:hidden">${escapeHtml(profile.name[0])}</span>
+                <span class="truncate hidden md:inline">${escapeHtml(profile.name)}</span>
+                <i data-lucide="sparkles" class="w-2.5 h-2.5 text-amber-300 shrink-0"></i>
+              </div>
+            `;
+          } else if (info.status === 'fertile') {
+            barsHtml += `
+              <div class="w-full h-3.5 md:h-4 px-1 md:px-1.5 rounded-[4px] md:rounded-md fertile-heart-pattern border border-dashed ${theme.border} ${theme.text} text-[8px] md:text-[10px] font-semibold flex items-center justify-between gap-0.5 leading-none truncate">
+                <span class="truncate md:hidden">${escapeHtml(profile.name[0])}</span>
+                <span class="truncate hidden md:inline">${escapeHtml(profile.name)}</span>
+                <i data-lucide="heart" class="w-2.5 h-2.5 fill-current shrink-0"></i>
+              </div>
+            `;
+          }
+        });
+
+        html += `
+          <button type="button" onclick="handleDayClick('${iso}')" class="min-h-[68px] md:min-h-[96px] lg:min-h-[104px] p-1 md:p-1.5 flex flex-col justify-between text-left hover:bg-zinc-800/40 active:bg-zinc-800/70 transition-colors focus:outline-none ${
+            isSelected ? 'ring-1 ring-inset ring-white/40 bg-zinc-900/80' : ''
+          } ${
+            isCurrentMonth ? 'bg-[#121216]' : 'bg-[#0b0b0e] opacity-45'
+          }">
+            <div class="w-full flex items-center justify-between">
+              <span class="w-5 h-5 md:w-6 md:h-6 rounded-full text-[11px] md:text-xs flex items-center justify-center ${
+                isToday
+                  ? 'bg-white text-zinc-950 font-bold shadow'
+                  : isCurrentMonth
+                    ? 'text-zinc-200 font-semibold'
+                    : 'text-zinc-600'
+              }">
+                ${cellDate.getDate()}
+              </span>
+              ${hasAnyNote ? `<span class="w-1.5 h-1.5 rounded-full bg-zinc-300" title="Note logged"></span>` : ''}
+            </div>
+            <div class="w-full space-y-0.5 md:space-y-1 mt-1 overflow-hidden">
+              ${barsHtml}
+            </div>
+          </button>
+        `;
+      }
+
+      document.getElementById('calendarGrid').innerHTML = html;
+    }
+
+    // --- DAY CLICK, DESKTOP LIVE INSPECTOR & MOBILE BOTTOM SHEET ---
+    function handleDayClick(iso) {
+      appState.selectedDayISO = iso;
+      renderCalendar();
+      renderDesktopDayInspector();
+
+      // On mobile/tablet (< 1024px) open the slide-up bottom sheet; on desktop (lg+) the side inspector updates live
+      if (window.innerWidth < 1024) {
+        openDaySheet(iso);
+      } else {
+        lucide.createIcons();
+      }
+    }
+
+    function buildDayDetailsHTML(iso) {
+      const targetDate = parseISODate(iso);
+      const activeProfiles = appState.profiles.filter(p => appState.selectedProfileIds.includes(p.id));
+
+      if (!activeProfiles.length) {
+        return `<div class="p-6 text-center text-xs text-zinc-400 bg-zinc-950/70 rounded-2xl border border-zinc-800/80">Select at least one woman in the top filter bar to inspect cycle phases for this date.</div>`;
+      }
+
+      return activeProfiles.map(profile => {
+        const theme = COLOR_MAP[profile.color] || COLOR_MAP.rose;
+        const info = getDayStatusForProfile(profile, targetDate);
+
+        let badgeClass = 'bg-zinc-800 text-zinc-300 border-zinc-700';
+        let badgeIcon = 'calendar';
+        if (info.status === 'period') {
+          badgeClass = `${theme.bgSolid} text-white border-transparent`;
+          badgeIcon = 'droplet';
+        } else if (info.status === 'ovulation') {
+          badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-400/50';
+          badgeIcon = 'sparkles';
+        } else if (info.status === 'fertile') {
+          badgeClass = `fertile-heart-pattern border-dashed ${theme.border} ${theme.text}`;
+          badgeIcon = 'heart';
+        }
+
+        const notesHtml = info.notes && info.notes.length
+          ? info.notes.map(n => `
+              <div class="mt-2 p-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-start justify-between gap-2">
+                <div class="flex items-start gap-1.5 text-[11px] text-zinc-300">
+                  <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5"></i>
+                  <span>${escapeHtml(n.note)}</span>
+                </div>
+                <button type="button" onclick="deleteDailyNote('${n.id}')" aria-label="Delete note" class="text-zinc-500 hover:text-rose-400 shrink-0">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `).join('')
+          : '';
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-zinc-950/90 border border-zinc-800/90 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full ${theme.dot}"></span>
+                <div>
+                  <h4 class="text-xs font-bold text-white">${escapeHtml(profile.name)}</h4>
+                  <span class="text-[10px] text-zinc-400">${info.cycleDay ? `Cycle Day ${info.cycleDay} of ${info.cycleTotal}` : 'No cycle logs'}</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-bold ${badgeClass}">
+                <i data-lucide="${badgeIcon}" class="w-3 h-3 ${info.status === 'period' || info.status === 'fertile' ? 'fill-current' : ''}"></i>
+                <span>${info.phaseName}</span>
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="p-2 rounded-xl bg-zinc-900/70 border border-zinc-800/60">
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Conception Chance</span>
+                <span class="font-bold text-zinc-200">${info.probability}</span>
+              </div>
+              <div class="p-2 rounded-xl bg-zinc-900/70 border border-zinc-800/60">
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Next Period</span>
+                <span class="font-bold text-zinc-200">${info.nextPeriodStr}</span>
+              </div>
+              <div class="col-span-2 p-2 rounded-xl bg-zinc-900/70 border border-zinc-800/60 flex items-center justify-between">
+                <span class="text-[10px] text-zinc-400">Fertile Window</span>
+                <span class="font-semibold text-zinc-200 text-[11px]">${info.fertileRange}</span>
+              </div>
+            </div>
+
+            ${notesHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDesktopDayInspector() {
+      const weekdayEl = document.getElementById('deskInspectorWeekday');
+      const dateEl = document.getElementById('deskInspectorDate');
+      const contentEl = document.getElementById('deskDayDetailContent');
+      if (!weekdayEl || !dateEl || !contentEl) return;
+
+      const dt = parseISODate(appState.selectedDayISO);
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      weekdayEl.textContent = weekdays[dt.getDay()];
+      dateEl.textContent = formatDDMMYYYY(dt);
+      contentEl.innerHTML = buildDayDetailsHTML(appState.selectedDayISO);
+    }
+
+    function openDaySheet(iso) {
+      appState.selectedDayISO = iso;
+      const dt = parseISODate(iso);
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+      document.getElementById('sheetWeekdayName').textContent = weekdays[dt.getDay()];
+      document.getElementById('sheetDateDisplay').textContent = formatDDMMYYYY(dt);
+      document.getElementById('dayDetailContent').innerHTML = buildDayDetailsHTML(iso);
+
+      renderCalendar();
+      renderDesktopDayInspector();
+
+      const sheet = document.getElementById('dayDetailSheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeDaySheet() {
+      const sheet = document.getElementById('dayDetailSheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+    }
+
+    function changeMonth(delta) {
+      appState.currentMonth += delta;
+      if (appState.currentMonth < 0) {
+        appState.currentMonth = 11;
+        appState.currentYear -= 1;
+      } else if (appState.currentMonth > 11) {
+        appState.currentMonth = 0;
+        appState.currentYear += 1;
+      }
+      renderCalendar();
+      lucide.createIcons();
+    }
+
+    function goToToday() {
+      appState.currentMonth = TODAY.getMonth();
+      appState.currentYear = TODAY.getFullYear();
+      appState.selectedDayISO = toISODate(TODAY);
+      renderCalendar();
+      renderDesktopDayInspector();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7. VIEW SWITCHING & SECONDARY VIEWS (WINDOWS & LOGS)
+    // =========================================================================
+    function switchView(viewName) {
+      appState.activeView = viewName;
+      ['calendar', 'windows', 'logs'].forEach(v => {
+        const sec = document.getElementById(`view-${v}`);
+        const mobBtn = document.getElementById(`nav-${v}`);
+        const deskBtn = document.getElementById(`desk-nav-${v}`);
+        const isActive = v === viewName;
+
+        if (sec) sec.classList.toggle('hidden', !isActive);
+
+        if (mobBtn) {
+          mobBtn.className = isActive
+            ? 'nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-white bg-zinc-800/80 transition-all active:scale-95'
+            : 'nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-zinc-400 hover:text-zinc-200 transition-all active:scale-95';
+        }
+        if (deskBtn) {
+          deskBtn.className = isActive
+            ? 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white transition-all'
+            : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-all';
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function renderWindowsView() {
+      const container = document.getElementById('timelineCardsContainer');
+      const milestonesEl = document.getElementById('upcomingMilestonesList');
+      const countBadge = document.getElementById('windowsCountBadge');
+      if (!container || !milestonesEl) return;
+
+      const activeProfiles = appState.profiles.filter(p => appState.selectedProfileIds.includes(p.id));
+      if (countBadge) countBadge.textContent = `${activeProfiles.length} active`;
+
+      if (!activeProfiles.length) {
+        container.innerHTML = `<div class="col-span-full p-6 text-center text-xs text-zinc-400 bg-[#121216] border border-zinc-800 rounded-2xl">Select one or more women in the top filter bar to compare fertile & ovulation windows.</div>`;
+        milestonesEl.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = activeProfiles.map(profile => {
+        const theme = COLOR_MAP[profile.color] || COLOR_MAP.rose;
+        const info = getDayStatusForProfile(profile, TODAY);
+        const progressPct = info.cycleDay ? Math.min(100, Math.max(4, Math.round((info.cycleDay / info.cycleTotal) * 100))) : 0;
+
+        return `
+          <div class="bg-[#121216] border border-zinc-800/90 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full ${theme.dot}"></span>
+                <h3 class="text-sm font-bold text-white">${escapeHtml(profile.name)}</h3>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${theme.pillActive}">
+                ${info.phaseName}
+              </span>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-zinc-400">${info.cycleDay ? `Day ${info.cycleDay} of ${info.cycleTotal}` : 'No cycle logs'}</span>
+                <span class="font-semibold text-zinc-200">${info.probability}</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-900 overflow-hidden">
+                <div class="h-full rounded-full ${theme.bgSolid}" style="width: ${progressPct}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+              <div class="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Fertile Window</span>
+                <span class="font-semibold text-zinc-200 text-[10px]">${info.fertileRange}</span>
+              </div>
+              <div class="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Next Period</span>
+                <span class="font-bold text-zinc-200">${info.nextPeriodStr}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Build next 30 days milestones across active profiles
+      const milestones = [];
+      for (let d = 0; d <= 30; d++) {
+        const dt = addDays(TODAY, d);
+        const iso = toISODate(dt);
+        activeProfiles.forEach(profile => {
+          const st = getDayStatusForProfile(profile, dt);
+          if (st.status === 'ovulation') {
+            milestones.push({ date: dt, iso, profile, type: 'Peak Ovulation', icon: 'sparkles', color: 'text-amber-300' });
+          } else if (st.status === 'period' && st.cycleDay === 1) {
+            milestones.push({ date: dt, iso, profile, type: 'Expected Period Start', icon: 'droplet', color: 'text-rose-400' });
+          }
+        });
+      }
+
+      if (!milestones.length) {
+        milestonesEl.innerHTML = `<div class="py-3 text-xs text-zinc-500">No upcoming ovulation or period start dates in the next 30 days.</div>`;
+      } else {
+        milestonesEl.innerHTML = milestones.slice(0, 12).map(m => {
+          const theme = COLOR_MAP[m.profile.color] || COLOR_MAP.rose;
+          const daysAway = diffDays(TODAY, m.date);
+          const relLabel = daysAway === 0 ? 'Today' : daysAway === 1 ? 'Tomorrow' : `In ${daysAway}d`;
+          return `
+            <button type="button" onclick="jumpToDate('${m.iso}')" class="w-full py-2.5 flex items-center justify-between gap-2 text-left hover:bg-zinc-900/60 px-2 rounded-xl transition-colors">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span>
+                <div class="truncate">
+                  <span class="text-xs font-bold text-white">${escapeHtml(m.profile.name)}</span>
+                  <span class="text-xs text-zinc-400"> • ${m.type}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[11px] font-semibold text-zinc-300">${formatDDMMYYYY(m.date)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-zinc-800 text-[10px] font-bold ${m.color}">${relLabel}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function jumpToDate(iso) {
+      const dt = parseISODate(iso);
+      appState.currentMonth = dt.getMonth();
+      appState.currentYear = dt.getFullYear();
+      appState.selectedDayISO = iso;
+      switchView('calendar');
+      renderCalendar();
+      renderDesktopDayInspector();
+      lucide.createIcons();
+    }
+
+    function renderLogsView() {
+      const statsGrid = document.getElementById('analyticsStatsGrid');
+      const cardList = document.getElementById('cycleLogsCardList');
+      const tableBody = document.getElementById('cycleLogsTableBody');
+      const badge = document.getElementById('logCountBadge');
+      if (!statsGrid || !cardList || !tableBody) return;
+
+      statsGrid.innerHTML = appState.profiles.map(profile => {
+        const theme = COLOR_MAP[profile.color] || COLOR_MAP.rose;
+        const { avgCycle, avgPeriod, logs } = getCalculatedStats(profile);
+        return `
+          <div class="bg-[#121216] border border-zinc-800/90 rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full ${theme.dot}"></span>
+              <div>
+                <h4 class="text-xs font-bold text-white">${escapeHtml(profile.name)}</h4>
+                <span class="text-[10px] text-zinc-400">${logs.length} recorded cycles</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 text-right">
+              <div>
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Cycle</span>
+                <span class="text-xs font-bold text-white">${avgCycle}d</span>
+              </div>
+              <div>
+                <span class="block text-[9px] uppercase text-zinc-500 font-semibold">Period</span>
+                <span class="text-xs font-bold text-rose-400">${avgPeriod}d</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const sortedLogs = [...appState.cycleLogs].sort((a, b) => parseISODate(b.startDate) - parseISODate(a.startDate));
+      if (badge) badge.textContent = `${sortedLogs.length} logs`;
+
+      if (!sortedLogs.length) {
+        cardList.innerHTML = `<div class="p-6 text-center text-xs text-zinc-500 bg-[#121216] border border-zinc-800 rounded-2xl">No period entries logged yet.</div>`;
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-zinc-500">No period entries logged yet.</td></tr>`;
+        return;
+      }
+
+      cardList.innerHTML = sortedLogs.map(log => {
+        const prof = appState.profiles.find(p => p.id === log.profileId) || { name: 'Unknown', color: 'rose' };
+        const theme = COLOR_MAP[prof.color] || COLOR_MAP.rose;
+        const dur = log.endDate ? `${diffDays(log.startDate, log.endDate) + 1} days` : 'Ongoing';
+        return `
+          <div class="bg-[#121216] border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${theme.dot}"></span>
+                <span class="text-xs font-bold text-white">${escapeHtml(prof.name)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-zinc-900 text-[10px] font-semibold text-zinc-300">${dur}</span>
+              </div>
+              <div class="text-[11px] text-zinc-400 mt-1">
+                ${formatDDMMYYYY(log.startDate)} &rarr; ${log.endDate ? formatDDMMYYYY(log.endDate) : 'Present'}
+              </div>
+              ${log.notes ? `<p class="text-[10px] text-zinc-500 truncate mt-0.5">${escapeHtml(log.notes)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="editCycleLog('${log.id}')" aria-label="Edit log" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 flex items-center justify-center text-zinc-300">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteCycleLog('${log.id}')" aria-label="Delete log" class="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-rose-950/60 flex items-center justify-center text-rose-400">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      tableBody.innerHTML = sortedLogs.map(log => {
+        const prof = appState.profiles.find(p => p.id === log.profileId) || { name: 'Unknown', color: 'rose' };
+        const theme = COLOR_MAP[prof.color] || COLOR_MAP.rose;
+        const dur = log.endDate ? `${diffDays(log.startDate, log.endDate) + 1} days` : 'Ongoing';
+        return `
+          <tr class="hover:bg-zinc-900/40">
+            <td class="py-3 px-4 font-bold text-white">
+              <span class="inline-flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${theme.dot}"></span>
+                ${escapeHtml(prof.name)}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-zinc-300">${formatDDMMYYYY(log.startDate)}</td>
+            <td class="py-3 px-4 text-zinc-300">${log.endDate ? formatDDMMYYYY(log.endDate) : 'Ongoing'}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-200 font-semibold">${dur}</span></td>
+            <td class="py-3 px-4 text-zinc-400 max-w-xs truncate">${escapeHtml(log.notes || '—')}</td>
+            <td class="py-3 px-4 text-right space-x-1">
+              <button onclick="editCycleLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold">Edit</button>
+              <button onclick="deleteCycleLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. QUICK LOG, DAY ACTIONS, PROFILES & GOOGLE SHEETS MODALS
+    // =========================================================================
+    function populateProfileSelects(preferredId) {
+      const defaultId = preferredId || appState.selectedProfileIds[0] || (appState.profiles[0] && appState.profiles[0].id) || '';
+      const options = appState.profiles.map(p =>
+        `<option value="${p.id}" ${p.id === defaultId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+      ).join('');
+      const pSel = document.getElementById('logProfileSelect');
+      const nSel = document.getElementById('noteProfileSelect');
+      if (pSel) pSel.innerHTML = options;
+      if (nSel) nSel.innerHTML = options;
+    }
+
+    function openQuickLogSheet(mode = 'period', presetDateISO = null) {
+      populateProfileSelects();
+      const targetISO = presetDateISO || appState.selectedDayISO || toISODate(TODAY);
+      document.getElementById('editLogId').value = '';
+      document.getElementById('logStartDate').value = targetISO;
+      document.getElementById('logEndDate').value = '';
+      document.getElementById('logNotesInput').value = '';
+      document.getElementById('noteDateInput').value = targetISO;
+      document.getElementById('dayNoteText').value = '';
+
+      setQuickLogMode(mode);
+      const sheet = document.getElementById('quickLogSheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeQuickLogSheet() {
+      const sheet = document.getElementById('quickLogSheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+    }
+
+    function setQuickLogMode(mode) {
+      const pForm = document.getElementById('periodLogForm');
+      const nForm = document.getElementById('dailyNoteForm');
+      const pBtn = document.getElementById('logModePeriodBtn');
+      const nBtn = document.getElementById('logModeNoteBtn');
+      const isPeriod = mode === 'period';
+
+      pForm.classList.toggle('hidden', !isPeriod);
+      nForm.classList.toggle('hidden', isPeriod);
+      pBtn.className = isPeriod ? 'py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white transition-all' : 'py-1.5 rounded-lg text-xs font-semibold text-zinc-400 transition-all';
+      nBtn.className = !isPeriod ? 'py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-white transition-all' : 'py-1.5 rounded-lg text-xs font-semibold text-zinc-400 transition-all';
+    }
+
+    function quickActionFromDay(action) {
+      const iso = appState.selectedDayISO || toISODate(TODAY);
+      closeDaySheet();
+
+      if (action === 'note') {
+        openQuickLogSheet('note', iso);
+        return;
+      }
+
+      if (action === 'start') {
+        openQuickLogSheet('period', iso);
+        return;
+      }
+
+      if (action === 'end') {
+        const targetProfId = appState.selectedProfileIds[0] || (appState.profiles[0] && appState.profiles[0].id);
+        const logs = getProfileLogsSorted(targetProfId).filter(l => parseISODate(l.startDate) <= parseISODate(iso));
+        const latest = logs[logs.length - 1];
+        if (latest) {
+          latest.endDate = iso;
+          saveLocalState();
+          renderAll();
+          showToast(`Period end set to ${formatDDMMYYYY(iso)}`);
+        } else {
+          openQuickLogSheet('period', iso);
+        }
+      }
+    }
+
+    function saveCycleLog(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editLogId').value;
+      const profileId = document.getElementById('logProfileSelect').value;
+      const startDate = document.getElementById('logStartDate').value;
+      const endDate = document.getElementById('logEndDate').value;
+      const notes = document.getElementById('logNotesInput').value.trim();
+
+      if (!profileId || !startDate) return;
+
+      if (editId) {
+        const idx = appState.cycleLogs.findIndex(l => l.id === editId);
+        if (idx !== -1) {
+          appState.cycleLogs[idx] = { ...appState.cycleLogs[idx], profileId, startDate, endDate, notes };
+        }
+      } else {
+        appState.cycleLogs.push({
+          id: 'log_' + Date.now(),
+          profileId,
+          startDate,
+          endDate,
+          notes
+        });
+      }
+
+      saveLocalState();
+      closeQuickLogSheet();
+      renderAll();
+      showToast('Period entry saved');
+    }
+
+    function editCycleLog(logId) {
+      const log = appState.cycleLogs.find(l => l.id === logId);
+      if (!log) return;
+      populateProfileSelects(log.profileId);
+      document.getElementById('editLogId').value = log.id;
+      document.getElementById('logStartDate').value = log.startDate;
+      document.getElementById('logEndDate').value = log.endDate || '';
+      document.getElementById('logNotesInput').value = log.notes || '';
+      setQuickLogMode('period');
+      const sheet = document.getElementById('quickLogSheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function deleteCycleLog(logId) {
+      appState.cycleLogs = appState.cycleLogs.filter(l => l.id !== logId);
+      saveLocalState();
+      renderAll();
+      showToast('Entry deleted');
+    }
+
+    function appendSymptomTag(tag) {
+      const ta = document.getElementById('dayNoteText');
+      if (!ta) return;
+      ta.value = ta.value ? `${ta.value}, ${tag}` : tag;
+    }
+
+    function saveDayNote(e) {
+      e.preventDefault();
+      const profileId = document.getElementById('noteProfileSelect').value;
+      const date = document.getElementById('noteDateInput').value;
+      const note = document.getElementById('dayNoteText').value.trim();
+      if (!profileId || !date || !note) return;
+
+      appState.dailyNotes.push({
+        id: 'note_' + Date.now(),
+        profileId,
+        date,
+        note
+      });
+
+      saveLocalState();
+      closeQuickLogSheet();
+      renderAll();
+      showToast('Daily note saved');
+    }
+
+    function deleteDailyNote(noteId) {
+      appState.dailyNotes = appState.dailyNotes.filter(n => n.id !== noteId);
+      saveLocalState();
+      renderAll();
+      if (!document.getElementById('dayDetailSheet').classList.contains('hidden')) {
+        document.getElementById('dayDetailContent').innerHTML = buildDayDetailsHTML(appState.selectedDayISO);
+        lucide.createIcons();
+      }
+      showToast('Note removed');
+    }
+
+    // --- PROFILES MODAL ---
+    function openProfilesModal() {
+      renderManageProfilesList();
+      resetProfileForm();
+      const modal = document.getElementById('profilesModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeProfilesModal() {
+      const modal = document.getElementById('profilesModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderManageProfilesList() {
+      const list = document.getElementById('manageProfilesList');
+      if (!list) return;
+      list.innerHTML = appState.profiles.map(p => {
+        const theme = COLOR_MAP[p.color] || COLOR_MAP.rose;
+        return `
+          <div class="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full ${theme.dot}"></span>
+              <div>
+                <div class="text-xs font-bold text-white">${escapeHtml(p.name)}</div>
+                <div class="text-[10px] text-zinc-400">Cycle ${p.avgCycleLength}d • Period ${p.avgPeriodLength}d • Luteal ${p.lutealLength}d</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="editProfile('${p.id}')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 flex items-center justify-center text-zinc-300">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              ${appState.profiles.length > 1 ? `
+                <button type="button" onclick="deleteProfile('${p.id}')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-rose-950/60 flex items-center justify-center text-rose-400">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function editProfile(id) {
+      const p = appState.profiles.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('editProfileId').value = p.id;
+      document.getElementById('profileFormTitle').textContent = `Edit ${p.name}`;
+      document.getElementById('profileNameInput').value = p.name;
+      document.getElementById('profileColorInput').value = p.color;
+      document.getElementById('profileCycleLenInput').value = p.avgCycleLength;
+      document.getElementById('profilePeriodLenInput').value = p.avgPeriodLength;
+      document.getElementById('profileLutealLenInput').value = p.lutealLength;
+      document.getElementById('cancelEditProfileBtn').classList.remove('hidden');
+    }
+
+    function resetProfileForm() {
+      document.getElementById('editProfileId').value = '';
+      document.getElementById('profileFormTitle').textContent = 'Add New Woman';
+      document.getElementById('profileNameInput').value = '';
+      document.getElementById('profileColorInput').value = 'rose';
+      document.getElementById('profileCycleLenInput').value = 28;
+      document.getElementById('profilePeriodLenInput').value = 5;
+      document.getElementById('profileLutealLenInput').value = 14;
+      document.getElementById('cancelEditProfileBtn').classList.add('hidden');
+    }
+
+    function saveProfile(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editProfileId').value;
+      const name = document.getElementById('profileNameInput').value.trim();
+      const color = document.getElementById('profileColorInput').value;
+      const avgCycleLength = Number(document.getElementById('profileCycleLenInput').value) || 28;
+      const avgPeriodLength = Number(document.getElementById('profilePeriodLenInput').value) || 5;
+      const lutealLength = Number(document.getElementById('profileLutealLenInput').value) || 14;
+      if (!name) return;
+
+      if (editId) {
+        const idx = appState.profiles.findIndex(p => p.id === editId);
+        if (idx !== -1) {
+          appState.profiles[idx] = { ...appState.profiles[idx], name, color, avgCycleLength, avgPeriodLength, lutealLength };
+        }
+      } else {
+        const newId = 'prof_' + Date.now();
+        appState.profiles.push({ id: newId, name, color, avgCycleLength, avgPeriodLength, lutealLength });
+        appState.selectedProfileIds.push(newId);
+      }
+
+      saveLocalState();
+      renderManageProfilesList();
+      resetProfileForm();
+      renderAll();
+      showToast('Profile saved');
+    }
+
+    function deleteProfile(id) {
+      appState.profiles = appState.profiles.filter(p => p.id !== id);
+      appState.selectedProfileIds = appState.selectedProfileIds.filter(pid => pid !== id);
+      appState.cycleLogs = appState.cycleLogs.filter(l => l.profileId !== id);
+      appState.dailyNotes = appState.dailyNotes.filter(n => n.profileId !== id);
+      saveLocalState();
+      renderManageProfilesList();
+      renderAll();
+      showToast('Profile removed');
+    }
+
+    // --- GOOGLE SHEETS BACKEND SYNC ---
+    function openSheetsModal() {
+      document.getElementById('gasWebAppUrlInput').value = appState.gasUrl || '';
+      document.getElementById('appsScriptCodeBlock').textContent = GAS_BACKEND_CODE;
+      updateSyncStatusIndicator();
+      const modal = document.getElementById('sheetsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSheetsModal() {
+      const modal = document.getElementById('sheetsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateSyncStatusIndicator() {
+      const dot = document.getElementById('syncStatusDot');
+      const statusEl = document.getElementById('gasConnectionStatus');
+      if (appState.gasUrl) {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+          dot.title = 'Connected to Google Sheets';
+        }
+        if (statusEl) statusEl.textContent = 'Connected to Google Sheets Web App.';
+      } else {
+        if (dot) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          dot.title = 'Local Storage Mode';
+        }
+        if (statusEl) statusEl.textContent = 'Running in Local Storage Mode.';
+      }
+    }
+
+    async function saveAndTestGasUrl() {
+      const url = document.getElementById('gasWebAppUrlInput').value.trim();
+      appState.gasUrl = url;
+      localStorage.setItem('lunasync_gas_url', url);
+      updateSyncStatusIndicator();
+      if (!url) {
+        showToast('Switched to Local Storage');
+        return;
+      }
+      await pullFromGoogleSheets();
+    }
+
+    async function pullFromGoogleSheets() {
+      if (!appState.gasUrl) {
+        showToast('Configure Google Sheets URL first');
+        return;
+      }
+      try {
+        showToast('Pulling from Google Sheets...');
+        const res = await fetch(appState.gasUrl);
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+            appState.profiles = data.profiles;
+            appState.selectedProfileIds = data.profiles.map(p => p.id);
+          }
+          if (Array.isArray(data.cycleLogs)) appState.cycleLogs = data.cycleLogs;
+          if (Array.isArray(data.dailyNotes)) appState.dailyNotes = data.dailyNotes;
+          saveLocalState(true);
+          renderAll();
+          showToast('Synced from Google Sheets');
+        }
+      } catch (err) {
+        showToast('Sync failed — check Web App permissions');
+      }
+    }
+
+    async function pushToGoogleSheets(silent = false) {
+      if (!appState.gasUrl) {
+        if (!silent) showToast('Configure Google Sheets URL first');
+        return;
+      }
+      try {
+        if (!silent) showToast('Pushing to Google Sheets...');
+        await fetch(appState.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'syncAll',
+            profiles: appState.profiles,
+            cycleLogs: appState.cycleLogs,
+            dailyNotes: appState.dailyNotes
+          })
+        });
+        if (!silent) showToast('Data pushed to Google Sheets');
+      } catch (err) {
+        if (!silent) showToast('Push error');
+      }
+    }
+
+    function manualSyncNow() {
+      if (appState.gasUrl) {
+        pullFromGoogleSheets();
+      } else {
+        saveLocalState(true);
+        renderAll();
+        showToast('Local data refreshed');
+      }
+    }
+
+    function copyAppsScriptCode() {
+      const ta = document.createElement('textarea');
+      ta.value = GAS_BACKEND_CODE;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Apps Script copied to clipboard');
+    }
+
+    function resetDemoData() {
+      const demo = buildDefaultDemoData();
+      appState.profiles = demo.profiles;
+      appState.cycleLogs = demo.cycleLogs;
+      appState.dailyNotes = demo.dailyNotes;
+      appState.selectedProfileIds = demo.profiles.map(p => p.id);
+      saveLocalState(true);
+      renderAll();
+      showToast('Demo profiles restored');
+    }
+
+    // =========================================================================
+    // 9. UTILITIES, TOUCH SWIPE & BOOTSTRAP
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const textEl = document.getElementById('toastMessage');
+      if (!banner || !textEl) return;
+      textEl.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 2400);
+    }
+
+    function initCalendarSwipe() {
+      const surface = document.getElementById('calendarTouchSurface');
+      if (!surface) return;
+      let startX = 0;
+      let startY = 0;
+      surface.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      surface.addEventListener('touchend', e => {
+        if (e.changedTouches.length === 1) {
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+          if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            changeMonth(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: true });
+    }
+
+    window.onload = function () {
+      loadLocalState();
+      initCalendarSwipe();
+      renderAll();
+      if (appState.gasUrl) {
+        pullFromGoogleSheets();
+      }
+    };
+  </script>
+</body>
+</html>
